@@ -12,7 +12,8 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.118.0"
+    "@supabase/supabase-js": "2.118.0",
+    "jspdf": "^4.2.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

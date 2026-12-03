@@ -17,7 +17,7 @@ const api = async (url, method='GET', body) => {
   if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
   return normalizeSupplierNames(data);
 };
-const state = {meta:null,user:null,view:'dashboard',authMode:'login',bookTab:'active',supplierBookTab:'active',supplierBookings:[],dashFrom:'',dashTo:'',dashSupplier:'',dashRequest:0,dashboardTab:'general',dashboardSupplierRows:[],dashboardDay:'',dashboardDayPage:0,arrivalDay:'',arrivalTab:'pending',arrivals:[],unscheduledArrivals:[],unscheduledArrivalsError:null,arrivalRequest:0,delayFrom:'',delayTo:'',delaySuppliers:[],delayRequest:0,delayDetailRequest:0,bookFrom:'',bookTo:'',bookSupplier:'',bookingsRequest:0,slotDay:'',selectedSlot:'',availableSlots:[],slotBlocked:false,availabilityRequest:0,bookingNoticeAcknowledged:false,bookings:[],pending:[],adminUsers:[],manualSuppliers:[],userSearch:'',userRoleFilter:'',blockedDays:[],editingUser:null,editingBooking:null,editDay:'',editSelectedSlot:'',editSlots:[],editAvailabilityRequest:0,historyFrom:'',historyTo:'',historySupplier:'',historyStatus:'',historySearched:false,historyBookings:[],historyRequest:0,pendingNotifications:[],notificationSeen:[],notificationUserId:null};
+const state = {meta:null,user:null,view:'dashboard',authMode:'login',bookTab:'active',supplierBookTab:'active',supplierBookings:[],dashFrom:'',dashTo:'',dashSupplier:'',dashRequest:0,dashboardTab:'general',arrivalReportSnapshot:null,dashboardSupplierRows:[],dashboardDay:'',dashboardDayPage:0,arrivalDay:'',arrivalTab:'pending',arrivals:[],unscheduledArrivals:[],unscheduledArrivalsError:null,arrivalRequest:0,delayFrom:'',delayTo:'',delaySuppliers:[],delayRequest:0,delayDetailRequest:0,bookFrom:'',bookTo:'',bookSupplier:'',bookingsRequest:0,slotDay:'',selectedSlot:'',availableSlots:[],slotBlocked:false,availabilityRequest:0,bookingNoticeAcknowledged:false,bookings:[],pending:[],adminUsers:[],manualSuppliers:[],userSearch:'',userRoleFilter:'',blockedDays:[],editingUser:null,editingBooking:null,editDay:'',editSelectedSlot:'',editSlots:[],editAvailabilityRequest:0,historyFrom:'',historyTo:'',historySupplier:'',historyStatus:'',historySearched:false,historyBookings:[],historyRequest:0,pendingNotifications:[],notificationSeen:[],notificationUserId:null};
 let notificationTimer;
 let bookingNoticeReturnFocus=null;
 const notificationStorageKey = id => 'flv-notifications-seen:'+id;
@@ -246,12 +246,37 @@ function enableDashboardZoom(){
     card.append(body,button);
   });
 }
+let pdfLibraryPromise;
+function loadPdfLibrary(){
+  if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
+  if(!pdfLibraryPromise)pdfLibraryPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='/jspdf.umd.min.js?v=1';
+    script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):reject(new Error('Não foi possível carregar o gerador de PDF.'));
+    script.onerror=()=>reject(new Error('Não foi possível carregar o gerador de PDF.'));
+    document.head.append(script);
+  }).catch(error=>{pdfLibraryPromise=null;throw error});
+  return pdfLibraryPromise;
+}
+async function downloadArrivalReport(button){
+  const snapshot=state.arrivalReportSnapshot;
+  if(!snapshot||state.view!=='dashboard'||state.dashboardTab!=='arrivals'||snapshot.from!==state.dashFrom||snapshot.to!==state.dashTo||snapshot.supplierId!==state.dashSupplier){toast('Aguarde a atualização dos indicadores antes de gerar o PDF.',true);return}
+  button.disabled=true;button.textContent='Gerando PDF...';
+  try{
+    const reportModuleUrl='/arrival-report.js?v=1';
+    const [PdfCtor,{buildArrivalReportPdf}]=await Promise.all([loadPdfLibrary(),import(reportModuleUrl)]);
+    const pdf=buildArrivalReportPdf(snapshot,PdfCtor);
+    pdf.save('chegadas-cd_'+snapshot.from+'_'+snapshot.to+(snapshot.supplierId?'_fornecedor-'+snapshot.supplierId:'')+'.pdf');
+  }catch(error){toast(error.message||'Não foi possível gerar o PDF.',true)}
+  finally{if(button.isConnected){button.disabled=false;button.textContent='Gerar PDF'}}
+}
 async function renderDashboard(){
   closeDashboardZoom();
   const requestId=++state.dashRequest;
+  state.arrivalReportSnapshot=null;
   const admin=state.user.role==='admin',commercial=['commercial','cd'].includes(state.user.role);
   const tabs='<div class="dashboard-view-tabs" role="group" aria-label="Subabas do Dashboard"><button type="button" data-dashboard-tab="general" class="'+(state.dashboardTab==='general'?'active':'')+'" aria-pressed="'+(state.dashboardTab==='general')+'">Visão geral</button><button type="button" data-dashboard-tab="arrivals" class="'+(state.dashboardTab==='arrivals'?'active':'')+'" aria-pressed="'+(state.dashboardTab==='arrivals')+'">Chegadas CD</button></div>';
-  const actions=tabs+(admin?'<button class="btn" type="button" data-history-open>Pesquisar histórico</button><button class="btn btn-primary" type="button" data-view="schedule">+ Novo agendamento</button>':'');
+  const actions=tabs+(state.dashboardTab==='arrivals'?'<button id="arrivalReportButton" class="btn dashboard-pdf-button" type="button" data-arrival-report-download disabled>Gerar PDF</button>':'')+(admin?'<button class="btn" type="button" data-history-open>Pesquisar histórico</button><button class="btn btn-primary" type="button" data-view="schedule">+ Novo agendamento</button>':'');
   $('#viewContent').innerHTML=pageHead('PAINEL DE CONTROLE','Dashboard',state.dashboardTab==='arrivals'?'Acompanhe chegadas, pontualidade e atrasos dos fornecedores.':'Indicadores das entregas no período selecionado.',actions)+'<div class="card filter-card"><div class="field"><label for="dashFrom">De</label><input id="dashFrom" type="date" value="'+state.dashFrom+'"></div><div class="field"><label for="dashTo">Até</label><input id="dashTo" type="date" value="'+state.dashTo+'"></div>'+(admin?'<div class="field grow"><label for="dashSupplier">Fornecedor</label><select id="dashSupplier">'+supplierOptions(state.dashSupplier,true)+'</select></div>':'')+'<small id="dashFilterFeedback" class="filter-feedback" aria-live="polite">Os resultados são atualizados automaticamente.</small></div><div id="dashBody"><div class="empty-state">Carregando indicadores...</div></div>';
   if(state.dashboardTab==='arrivals')return renderArrivalPerformance(requestId);
   try{
@@ -338,6 +363,8 @@ async function renderArrivalPerformance(requestId){
       '<div class="cd-status-strip card"><div><div class="cd-punctuality-pair"><div><strong>'+punctuality+'</strong><span>Pontualidade</span></div><div><strong class="negative-time">'+latePercent+'</strong><span>Fora do horário</span></div></div><span>'+formatNum(onTime)+' no horário · '+formatNum(early)+' adiantadas · '+formatNum(late)+' atrasadas</span></div><div><strong class="no-show-value">'+noShowPercent+'</strong><span>No show entre agendamentos até hoje</span></div><div><strong>'+formatNum(pending)+'</strong><span>Aguardando registro até hoje</span></div><div><strong>'+formatNum(upcoming)+'</strong><span>Agendamentos futuros</span></div><div><strong class="negative-time">'+(late?negativeDelay(totals.average_late_minutes):'—')+'</strong><span>Atraso médio por chegada atrasada</span></div></div>'+
       '<div class="cd-analytics-grid"><div class="card section-card cd-section"><div class="section-head"><div><h3>Fornecedores com mais atrasos</h3><p>Clique no nome para ver cada data.</p></div></div>'+topTable+'</div><div class="card section-card cd-section"><div class="section-head"><div><h3>Fornecedores com mais No show</h3><p>Ausências registradas e percentual sobre agendamentos até hoje.</p></div></div>'+noShowTable+'</div></div>'+
       '<div class="cd-analytics-grid"><div class="card section-card cd-section"><div class="section-head"><div><h3>Chegadas por data</h3><p>Registradas em relação aos agendamentos do período.</p></div></div>'+daily+'</div><div class="card section-card cd-section"><div class="section-head"><div><h3>Atrasos e No show por horário</h3><p>Compare os horários com mais ocorrências.</p></div></div>'+slotTable+'</div></div>'+walkinPanel+'<p class="cd-panel-note">No show é calculado sobre os agendamentos até hoje no período; agendamentos futuros ficam fora do percentual. Tempo negativo em vermelho indica chegada após o horário agendado.</p>';
+    state.arrivalReportSnapshot={performance:result,unscheduled:unscheduledSummary,from:state.dashFrom,to:state.dashTo,supplierId:state.dashSupplier,supplierName:state.meta.suppliers.find(s=>String(s.id)===String(state.dashSupplier))?.name||'Todos os fornecedores'};
+    $('#arrivalReportButton').disabled=false;
     enableDashboardZoom();
   }catch(error){if(requestId!==state.dashRequest)return;$('#dashBody').innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';toast(error.message,true)}
 }
@@ -783,6 +810,7 @@ document.addEventListener('click',async e=>{
   if(!e.target.closest('[data-supplier-combo]'))closeSupplierCombos();
   const auth=e.target.closest('[data-auth]');if(auth)return showAuth(auth.dataset.auth);
   const dashboardTab=e.target.closest('[data-dashboard-tab]');if(dashboardTab){state.dashboardTab=dashboardTab.dataset.dashboardTab;renderDashboard();return}
+  const arrivalReportButton=e.target.closest('[data-arrival-report-download]');if(arrivalReportButton){downloadArrivalReport(arrivalReportButton);return}
   const zoom=e.target.closest('[data-card-zoom]');if(zoom){toggleDashboardZoom(zoom);return}
   const view=e.target.closest('[data-view]');if(view)return navigate(view.dataset.view);
   const history=e.target.closest('[data-history-open]');if(history)return openHistoryModal();
@@ -889,7 +917,7 @@ document.addEventListener('change',e=>{
   if(['dashFrom','dashTo','dashSupplier'].includes(e.target.id)&&state.view==='dashboard'){
     state.dashFrom=$('#dashFrom').value;state.dashTo=$('#dashTo').value;state.dashSupplier=$('#dashSupplier')?.value||'';
     const feedback=$('#dashFilterFeedback');
-    if(state.dashFrom>state.dashTo){if(feedback)feedback.textContent='A data inicial deve ser anterior à data final.';return}
+    if(state.dashFrom>state.dashTo){state.arrivalReportSnapshot=null;if($('#arrivalReportButton'))$('#arrivalReportButton').disabled=true;if(feedback)feedback.textContent='A data inicial deve ser anterior à data final.';return}
     if(feedback)feedback.textContent='Atualizando resultados automaticamente...';
     return renderDashboard();
   }

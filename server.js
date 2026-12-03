@@ -225,6 +225,11 @@ const server = http.createServer(async (req,res) => {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return sendFile(res,'index.html','text/html; charset=utf-8');
     if (req.method === 'GET' && p === '/styles.css') return sendFile(res,'styles.css','text/css; charset=utf-8');
     if (req.method === 'GET' && p === '/app.js') return sendFile(res,'app.js','text/javascript; charset=utf-8');
+    if (req.method === 'GET' && p === '/arrival-report.js') return sendFile(res,'arrival-report.js','text/javascript; charset=utf-8');
+    if (req.method === 'GET' && p === '/jspdf.umd.min.js') {
+      res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=86400'});
+      return fs.createReadStream(path.join(root,'node_modules','jspdf','dist','jspdf.umd.min.js')).pipe(res);
+    }
     if (req.method === 'GET' && p === '/logo-dia-a-dia.png') return sendFile(res,'logo-dia-a-dia.png','image/png');
     if (req.method === 'GET' && p === '/login-warehouse.png') return sendFile(res,'login-warehouse.png','image/png');
     if (p.startsWith('/api/') && !['GET','HEAD'].includes(req.method)) {
