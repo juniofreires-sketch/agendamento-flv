@@ -350,3 +350,14 @@ body.dashboard-has-zoom{overflow:hidden}
 }
 .dashboard-pdf-button{border-color:#bed5f5;color:#176bdb;white-space:nowrap}
 .dashboard-pdf-button:hover{background:#edf4ff;border-color:#89b7f9}
+.report-format-window{width:min(100%,500px)}
+.report-format-content{padding:20px 22px 24px}
+.report-format-content>p:first-child{margin:0 0 16px;color:#617590;font-size:13px;line-height:1.5}
+.report-format-filter{display:grid;gap:3px;margin:0 0 18px;padding:11px 13px;border-radius:10px;background:#f4f8ff;color:#4d6687;font-size:12px;overflow-wrap:anywhere}
+.report-format-filter strong{color:#163d72;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.report-format-options{display:grid;gap:10px}
+.report-format-option{width:100%;display:grid;gap:5px;padding:15px 17px;border:1px solid #d4e3f8;border-radius:11px;background:#fff;color:#17365f;text-align:left}
+.report-format-option:hover,.report-format-option:focus-visible{border-color:#2b7fff;background:#f2f7ff;outline:2px solid #c7ddff;outline-offset:1px}
+.report-format-option:disabled{opacity:.6}
+.report-format-option strong{font-size:14px}.report-format-option span{font-size:12px;color:#617590;line-height:1.4}
+@media print{#reportFormatModal{display:none!important}}

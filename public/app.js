@@ -20,6 +20,7 @@ const api = async (url, method='GET', body) => {
 const state = {meta:null,user:null,view:'dashboard',authMode:'login',bookTab:'active',supplierBookTab:'active',supplierBookings:[],dashFrom:'',dashTo:'',dashSupplier:'',dashRequest:0,dashboardTab:'general',arrivalReportSnapshot:null,dashboardSupplierRows:[],dashboardDay:'',dashboardDayPage:0,arrivalDay:'',arrivalTab:'pending',arrivals:[],unscheduledArrivals:[],unscheduledArrivalsError:null,arrivalRequest:0,delayFrom:'',delayTo:'',delaySuppliers:[],delayRequest:0,delayDetailRequest:0,bookFrom:'',bookTo:'',bookSupplier:'',bookingsRequest:0,slotDay:'',selectedSlot:'',availableSlots:[],slotBlocked:false,availabilityRequest:0,bookingNoticeAcknowledged:false,bookings:[],pending:[],adminUsers:[],manualSuppliers:[],userSearch:'',userRoleFilter:'',blockedDays:[],editingUser:null,editingBooking:null,editDay:'',editSelectedSlot:'',editSlots:[],editAvailabilityRequest:0,historyFrom:'',historyTo:'',historySupplier:'',historyStatus:'',historySearched:false,historyBookings:[],historyRequest:0,pendingNotifications:[],notificationSeen:[],notificationUserId:null};
 let notificationTimer;
 let bookingNoticeReturnFocus=null;
+let reportFormatReturnFocus=null;
 const notificationStorageKey = id => 'flv-notifications-seen:'+id;
 function renderNotifications(){
   const unread=state.pendingNotifications.filter(u=>!state.notificationSeen.includes(String(u.id)));
@@ -150,6 +151,7 @@ function showApp(){
 }
 function navigate(view){
   closeDashboardZoom();
+  closeReportFormat();
   closeNotifications();
   if(!allowedViews(state.user.role).includes(view))view=defaultView(state.user.role);
   state.view=view;
@@ -258,20 +260,40 @@ function loadPdfLibrary(){
   }).catch(error=>{pdfLibraryPromise=null;throw error});
   return pdfLibraryPromise;
 }
-async function downloadArrivalReport(button){
+function currentArrivalReportSnapshot(){
   const snapshot=state.arrivalReportSnapshot;
-  if(!snapshot||state.view!=='dashboard'||state.dashboardTab!=='arrivals'||snapshot.from!==state.dashFrom||snapshot.to!==state.dashTo||snapshot.supplierId!==state.dashSupplier){toast('Aguarde a atualização dos indicadores antes de gerar o PDF.',true);return}
+  return snapshot&&state.view==='dashboard'&&state.dashboardTab==='arrivals'&&snapshot.from===state.dashFrom&&snapshot.to===state.dashTo&&snapshot.supplierId===state.dashSupplier?snapshot:null;
+}
+function closeReportFormat(){
+  $('#reportFormatModal').classList.add('hidden');
+  if(reportFormatReturnFocus?.isConnected)reportFormatReturnFocus.focus();
+  reportFormatReturnFocus=null;
+}
+function openReportFormat(button){
+  const snapshot=currentArrivalReportSnapshot();
+  if(!snapshot){toast('Aguarde a atualização dos indicadores antes de gerar o PDF.',true);return}
+  reportFormatReturnFocus=button;
+  $('#reportFormatPeriod').textContent=dateBR(snapshot.from)+' até '+dateBR(snapshot.to);
+  $('#reportFormatSupplier').textContent=snapshot.supplierName;
+  $('#reportFormatModal').classList.remove('hidden');
+  $('#reportFormatModal [data-report-format="executive"]').focus();
+}
+async function downloadArrivalReport(button,mode){
+  const snapshot=currentArrivalReportSnapshot();
+  if(!snapshot){closeReportFormat();toast('Aguarde a atualização dos indicadores antes de gerar o PDF.',true);return}
   button.disabled=true;button.textContent='Gerando PDF...';
   try{
-    const reportModuleUrl='/arrival-report.js?v=1';
+    const reportModuleUrl='/arrival-report.js?v=2';
     const [PdfCtor,{buildArrivalReportPdf}]=await Promise.all([loadPdfLibrary(),import(reportModuleUrl)]);
-    const pdf=buildArrivalReportPdf(snapshot,PdfCtor);
-    pdf.save('chegadas-cd_'+snapshot.from+'_'+snapshot.to+(snapshot.supplierId?'_fornecedor-'+snapshot.supplierId:'')+'.pdf');
+    const pdf=buildArrivalReportPdf(snapshot,PdfCtor,mode);
+    pdf.save('chegadas-cd_'+(mode==='executive'?'executivo':'geral')+'_'+snapshot.from+'_'+snapshot.to+(snapshot.supplierId?'_fornecedor-'+snapshot.supplierId:'')+'.pdf');
+    closeReportFormat();
   }catch(error){toast(error.message||'Não foi possível gerar o PDF.',true)}
-  finally{if(button.isConnected){button.disabled=false;button.textContent='Gerar PDF'}}
+  finally{if(button.isConnected){button.disabled=false;button.innerHTML=mode==='executive'?'<strong>PDF executivo</strong><span>Indicadores de Chegadas CD e Veículos fora da agenda.</span>':'<strong>PDF geral</strong><span>Relatório completo, com todos os indicadores e tabelas.</span>'}}
 }
 async function renderDashboard(){
   closeDashboardZoom();
+  closeReportFormat();
   const requestId=++state.dashRequest;
   state.arrivalReportSnapshot=null;
   const admin=state.user.role==='admin',commercial=['commercial','cd'].includes(state.user.role);
@@ -810,7 +832,8 @@ document.addEventListener('click',async e=>{
   if(!e.target.closest('[data-supplier-combo]'))closeSupplierCombos();
   const auth=e.target.closest('[data-auth]');if(auth)return showAuth(auth.dataset.auth);
   const dashboardTab=e.target.closest('[data-dashboard-tab]');if(dashboardTab){state.dashboardTab=dashboardTab.dataset.dashboardTab;renderDashboard();return}
-  const arrivalReportButton=e.target.closest('[data-arrival-report-download]');if(arrivalReportButton){downloadArrivalReport(arrivalReportButton);return}
+  const arrivalReportButton=e.target.closest('[data-arrival-report-download]');if(arrivalReportButton){openReportFormat(arrivalReportButton);return}
+  const reportFormat=e.target.closest('[data-report-format]');if(reportFormat){downloadArrivalReport(reportFormat,reportFormat.dataset.reportFormat);return}
   const zoom=e.target.closest('[data-card-zoom]');if(zoom){toggleDashboardZoom(zoom);return}
   const view=e.target.closest('[data-view]');if(view)return navigate(view.dataset.view);
   const history=e.target.closest('[data-history-open]');if(history)return openHistoryModal();
@@ -877,6 +900,7 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='closeTicket'||e.target.id==='ticketModal')$('#ticketModal').classList.add('hidden');
   if(e.target.id==='closeEditBooking'||e.target.id==='cancelEditBooking'||e.target.id==='editBookingModal')closeEditBooking();
   if(e.target.id==='closeDashboardDay'||e.target.id==='dashboardDayModal')closeDashboardDayModal();
+  if(e.target.id==='closeReportFormat'||e.target.id==='reportFormatModal')closeReportFormat();
   if(e.target.id==='closeDelayDetail'||e.target.id==='delayDetailModal'){state.delayDetailRequest++;$('#delayDetailModal').classList.add('hidden')}
   if(e.target.id==='closeDelayModal'||e.target.id==='delayModal')closeDelayModal();
   if(e.target.closest('#printDashboardDay')){printDashboardDay();return}
@@ -895,7 +919,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshNotifications()});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){closeDashboardZoom();closeNotifications();closeSupplierCombos();closeHistoryModal();closeEditBooking();closeUserRoleModal();closeUnscheduledArrivalModal();closeBookingCapacityModal();closeBookingNotice();closeDashboardDayModal();closeDelayModal();return}
+  if(e.key==='Escape'){closeDashboardZoom();closeNotifications();closeSupplierCombos();closeHistoryModal();closeEditBooking();closeUserRoleModal();closeUnscheduledArrivalModal();closeBookingCapacityModal();closeBookingNotice();closeDashboardDayModal();closeReportFormat();closeDelayModal();return}
   if(e.key==='Enter'&&e.target.matches('[data-combo-search]')){
     const first=e.target.closest('[data-supplier-combo]').querySelector('[data-combo-option]');
     if(first){e.preventDefault();first.click()}

@@ -1,5 +1,6 @@
 // Relatório independente da tela: recebe o mesmo resultado já filtrado do Dashboard.
-export function buildArrivalReportPdf({performance, unscheduled, from, to, supplierName='Todos os fornecedores'}, PdfCtor){
+export function buildArrivalReportPdf({performance, unscheduled, from, to, supplierName='Todos os fornecedores'}, PdfCtor, mode='general'){
+  if(!['general','executive'].includes(mode))throw new Error('Formato de PDF inválido.');
   const pdf=new PdfCtor({orientation:'landscape',unit:'mm',format:'a4',compress:true});
   const W=297,H=210,L=18,R=18,B=192,usable=W-L-R;
   const navy=[11,31,64],blue=[43,127,255],muted=[94,113,142],line=[222,232,245],pale=[244,248,255],red=[191,54,59],green=[20,131,88],amber=[157,91,0];
@@ -107,25 +108,27 @@ export function buildArrivalReportPdf({performance, unscheduled, from, to, suppl
   txt('O percentual de pontualidade e atraso considera somente as chegadas registradas.',L,y,8,muted);
   txt('Veículos sem agendamento são apresentados separadamente e não entram no cálculo de atrasos.',L,y+6,8,muted);
 
-  newPage('Fornecedores e ocorrências');
-  heading('Fornecedores com mais atrasos','Ordenados pelo maior tempo total de atraso.');
-  table(['FORNECEDOR','DIAS COM ATRASO','CHEGADAS ATRASADAS','TEMPO PERDIDO','MÉDIA POR ATRASO'],
-    delays.map(row=>[row.supplier_name,num(row.late_days),num(row.late),duration(row.late_minutes),duration(row.average_late_minutes)]),
-    [99,34,42,43,43]);
-  heading('Fornecedores com mais No show','Ausências registradas sobre os agendamentos até hoje.');
-  table(['FORNECEDOR','NO SHOW','AGENDADOS ATÉ HOJE','PERCENTUAL'],
-    noShows.map(row=>[row.supplier_name,num(row.no_show),num(row.scheduled_to_date),decimal(row.no_show_percent)+'%']),
-    [125,36,58,42]);
+  if(mode==='general'){
+    newPage('Fornecedores e ocorrências');
+    heading('Fornecedores com mais atrasos','Ordenados pelo maior tempo total de atraso.');
+    table(['FORNECEDOR','DIAS COM ATRASO','CHEGADAS ATRASADAS','TEMPO PERDIDO','MÉDIA POR ATRASO'],
+      delays.map(row=>[row.supplier_name,num(row.late_days),num(row.late),duration(row.late_minutes),duration(row.average_late_minutes)]),
+      [99,34,42,43,43]);
+    heading('Fornecedores com mais No show','Ausências registradas sobre os agendamentos até hoje.');
+    table(['FORNECEDOR','NO SHOW','AGENDADOS ATÉ HOJE','PERCENTUAL'],
+      noShows.map(row=>[row.supplier_name,num(row.no_show),num(row.scheduled_to_date),decimal(row.no_show_percent)+'%']),
+      [125,36,58,42]);
 
-  newPage('Chegadas por data e horário');
-  heading('Chegadas por data','Comparativo diário dentro do filtro selecionado.');
-  table(['DATA','AGENDADOS','CHEGADAS','ATRASOS','TEMPO PERDIDO','NO SHOW'],
-    days.map(row=>[day(row.day),num(row.scheduled),num(row.recorded),num(row.late),duration(row.late_minutes),num(row.no_show)]),
-    [55,40,40,38,50,38]);
-  heading('Atrasos e No show por horário','Ocorrências consolidadas por faixa de agendamento.');
-  table(['HORÁRIO','AGENDADOS','CHEGADAS','ATRASOS','NO SHOW','TEMPO PERDIDO'],
-    slots.map(row=>[String(row.slot).slice(0,5),num(row.scheduled),num(row.recorded),num(row.late),num(row.no_show),duration(row.late_minutes)]),
-    [43,43,43,42,42,48]);
+    newPage('Chegadas por data e horário');
+    heading('Chegadas por data','Comparativo diário dentro do filtro selecionado.');
+    table(['DATA','AGENDADOS','CHEGADAS','ATRASOS','TEMPO PERDIDO','NO SHOW'],
+      days.map(row=>[day(row.day),num(row.scheduled),num(row.recorded),num(row.late),duration(row.late_minutes),num(row.no_show)]),
+      [55,40,40,38,50,38]);
+    heading('Atrasos e No show por horário','Ocorrências consolidadas por faixa de agendamento.');
+    table(['HORÁRIO','AGENDADOS','CHEGADAS','ATRASOS','NO SHOW','TEMPO PERDIDO'],
+      slots.map(row=>[String(row.slot).slice(0,5),num(row.scheduled),num(row.recorded),num(row.late),num(row.no_show),duration(row.late_minutes)]),
+      [43,43,43,42,42,48]);
+  }
 
   newPage('Veículos fora da agenda');
   txt('Comparativo até hoje dentro do período selecionado',L,y,10,muted);y+=8;

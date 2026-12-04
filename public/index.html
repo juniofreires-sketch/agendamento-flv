@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1f40">
   <title>Portal FLV · Agendamento de entregas</title>
-  <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/styles.css?v=32">
 </head>
 <body>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -71,6 +71,19 @@
       <div id="dashboardDayPagination" class="dashboard-day-pagination" aria-live="polite"></div>
     </div>
   </div>
+  <div id="reportFormatModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportFormatTitle" aria-describedby="reportFormatDescription">
+    <div class="history-window report-format-window">
+      <div class="modal-toolbar"><strong id="reportFormatTitle">Escolha o tipo de PDF</strong><button type="button" id="closeReportFormat" class="icon-button" aria-label="Fechar">&times;</button></div>
+      <div class="report-format-content">
+        <p id="reportFormatDescription">Selecione o conteúdo do relatório de Chegadas CD.</p>
+        <p class="report-format-filter"><strong>Filtro atual</strong><span id="reportFormatPeriod"></span><span id="reportFormatSupplier"></span></p>
+        <div class="report-format-options">
+          <button type="button" class="report-format-option" data-report-format="executive"><strong>PDF executivo</strong><span>Indicadores de Chegadas CD e Veículos fora da agenda.</span></button>
+          <button type="button" class="report-format-option" data-report-format="general"><strong>PDF geral</strong><span>Relatório completo, com todos os indicadores e tabelas.</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="userRoleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Alterar perfil do usuário">
     <div class="history-window">
       <div class="modal-toolbar"><strong>Alterar perfil</strong><button type="button" id="closeUserRole" class="icon-button" aria-label="Fechar">×</button></div>
@@ -126,6 +139,6 @@
     </section>
   </div>
   <section id="agendaPrint" class="agenda-print" aria-hidden="true"></section>
-  <script type="module" src="/app.js?v=41"></script>
+  <script type="module" src="/app.js?v=42"></script>
 </body>
 </html>
