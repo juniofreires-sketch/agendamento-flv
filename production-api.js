@@ -143,6 +143,26 @@ export async function api(path,method='GET',body){
       p_from:from,p_to:to,p_supplier_id:supplierId||null
     });fail(error);return data;
   }
+  if(p==='/api/notifications'&&method==='GET'){
+    const profile=await signedInProfile();
+    if(!profile||profile.status!=='active'||!['admin','cd'].includes(profile.role))throw new Error('Sem permiss\u00e3o para acessar notifica\u00e7\u00f5es.');
+    const day=localParts().day;
+    const {data,error}=await supabase.rpc('arrival_performance_dashboard',{
+      p_from:day,p_to:day,p_supplier_id:null
+    });fail(error);
+    const totals=data?.totals||{};
+    const scheduled=Number(totals.scheduled||0),recorded=Number(totals.recorded||0);
+    const arrival_completion=scheduled>0&&recorded>=scheduled?{id:'arrival-complete:'+day,day,scheduled,recorded}:null;
+    let users=[];
+    if(profile.role==='admin'){
+      const {data:pending,error:pendingError}=await supabase.from('profiles')
+        .select('id,name,email,created_at,requested_supplier_name,suppliers(name)')
+        .eq('status','pending').eq('role','supplier').order('created_at');
+      fail(pendingError);
+      users=(pending||[]).map(row=>({...row,supplier_name:row.suppliers?.name||row.requested_supplier_name||''}));
+    }
+    return {users,arrival_completion};
+  }
   if(p==='/api/dashboard/unscheduled-arrivals'&&method==='GET'){
     const profile=await signedInProfile();
     if(!profile||profile.status!=='active'||!['admin','commercial','cd'].includes(profile.role))throw new Error('Sem permissão para consultar veículos fora da agenda.');

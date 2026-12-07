@@ -17,31 +17,41 @@ const api = async (url, method='GET', body) => {
   if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
   return normalizeSupplierNames(data);
 };
-const state = {meta:null,user:null,view:'dashboard',authMode:'login',bookTab:'active',supplierBookTab:'active',supplierBookings:[],dashFrom:'',dashTo:'',dashSupplier:'',dashRequest:0,dashboardTab:'general',arrivalReportSnapshot:null,dashboardSupplierRows:[],dashboardDay:'',dashboardDayPage:0,arrivalDay:'',arrivalTab:'pending',arrivals:[],unscheduledArrivals:[],unscheduledArrivalsError:null,arrivalRequest:0,delayFrom:'',delayTo:'',delaySuppliers:[],delayRequest:0,delayDetailRequest:0,bookFrom:'',bookTo:'',bookSupplier:'',bookingsRequest:0,slotDay:'',selectedSlot:'',availableSlots:[],slotBlocked:false,availabilityRequest:0,bookingNoticeAcknowledged:false,bookings:[],pending:[],adminUsers:[],manualSuppliers:[],userSearch:'',userRoleFilter:'',blockedDays:[],editingUser:null,editingBooking:null,editDay:'',editSelectedSlot:'',editSlots:[],editAvailabilityRequest:0,historyFrom:'',historyTo:'',historySupplier:'',historyStatus:'',historySearched:false,historyBookings:[],historyRequest:0,pendingNotifications:[],notificationSeen:[],notificationUserId:null};
+const state = {meta:null,user:null,view:'dashboard',authMode:'login',bookTab:'active',supplierBookTab:'active',supplierBookings:[],dashFrom:'',dashTo:'',dashSupplier:'',dashRequest:0,dashboardTab:'general',arrivalReportSnapshot:null,dashboardSupplierRows:[],dashboardDay:'',dashboardDayPage:0,arrivalDay:'',arrivalTab:'pending',arrivals:[],unscheduledArrivals:[],unscheduledArrivalsError:null,arrivalRequest:0,delayFrom:'',delayTo:'',delaySuppliers:[],delayRequest:0,delayDetailRequest:0,bookFrom:'',bookTo:'',bookSupplier:'',bookingsRequest:0,slotDay:'',selectedSlot:'',availableSlots:[],slotBlocked:false,availabilityRequest:0,bookingNoticeAcknowledged:false,bookings:[],pending:[],adminUsers:[],manualSuppliers:[],userSearch:'',userRoleFilter:'',blockedDays:[],editingUser:null,editingBooking:null,editDay:'',editSelectedSlot:'',editSlots:[],editAvailabilityRequest:0,historyFrom:'',historyTo:'',historySupplier:'',historyStatus:'',historySearched:false,historyBookings:[],historyRequest:0,pendingNotifications:[],arrivalCompletionNotification:null,notificationSeen:[],notificationUserId:null};
 let notificationTimer;
 let bookingNoticeReturnFocus=null;
 let reportFormatReturnFocus=null;
 const notificationStorageKey = id => 'flv-notifications-seen:'+id;
 function renderNotifications(){
   const unread=state.pendingNotifications.filter(u=>!state.notificationSeen.includes(String(u.id)));
+  const completion=state.arrivalCompletionNotification&&!state.notificationSeen.includes(String(state.arrivalCompletionNotification.id))?state.arrivalCompletionNotification:null;
   const count=$('#notificationCount');
-  count.textContent=unread.length>99?'99+':String(unread.length);
-  count.classList.toggle('hidden',unread.length===0);
-  $('#notificationBell').setAttribute('aria-label',unread.length?unread.length+' cadastros novos aguardando aprovação':'Nenhuma nova notificação');
-  $('#notificationSummary').textContent=unread.length?unread.length+' novo(s)':'Nenhum novo';
-  $('#notificationList').innerHTML=unread.length?unread.map(u=>'<button type="button" class="notification-item" data-notification-user="'+esc(u.id)+'"><strong>'+esc(u.name)+'</strong><small>'+esc(u.supplier_name||'Fornecedor não informado')+'</small><span>Ver solicitação</span></button>').join(''):'<p class="notification-empty">Nenhum novo cadastro. As solicitações pendentes continuam na aba Usuários.</p>';
+  const total=unread.length+(completion?1:0);
+  count.textContent=total>99?'99+':String(total);
+  count.classList.toggle('hidden',total===0);
+  count.classList.toggle('arrival-count',Boolean(completion));
+  $('#notificationBell').classList.toggle('has-arrival-alert',Boolean(completion));
+  $('#notificationBell').setAttribute('aria-label',completion?'Chegadas do dia concluídas. Leia o alerta de notificação.':unread.length?unread.length+' cadastros novos aguardando aprovação':'Nenhuma nova notificação');
+  $('#notificationSummary').textContent=total?total+' nova(s)':'Nenhuma nova';
+  $('#notificationAll').classList.toggle('hidden',state.user?.role!=='admin');
+  const items=[];
+  if(completion)items.push('<button type="button" class="notification-item arrival-completion-item" data-arrival-completion="'+esc(completion.id)+'"><strong>Chegadas do dia concluídas</strong><small>'+esc(formatNum(completion.recorded))+' de '+esc(formatNum(completion.scheduled))+' veículos chegaram em '+esc(dateBR(completion.day))+'.</small><span>Ver Chegadas CD</span></button>');
+  items.push(...unread.map(u=>'<button type="button" class="notification-item" data-notification-user="'+esc(u.id)+'"><strong>'+esc(u.name)+'</strong><small>'+esc(u.supplier_name||'Fornecedor não informado')+'</small><span>Ver solicitação</span></button>'));
+  $('#notificationList').innerHTML=items.length?items.join(''):'<p class="notification-empty">Nenhuma notificação nova.</p>';
 }
-function updateNotifications(rows){
-  state.pendingNotifications=rows;
-  const valid=new Set(rows.map(u=>String(u.id)));
+function updateNotifications(rows,arrivalCompletion=state.arrivalCompletionNotification){
+  state.pendingNotifications=rows||[];
+  state.arrivalCompletionNotification=arrivalCompletion||null;
+  const valid=new Set(state.pendingNotifications.map(u=>String(u.id)));
+  if(state.arrivalCompletionNotification)valid.add(String(state.arrivalCompletionNotification.id));
   const seen=state.notificationSeen.filter(id=>valid.has(id));
   if(seen.length!==state.notificationSeen.length){state.notificationSeen=seen;saveNotificationSeen()}
   renderNotifications();
 }
 function saveNotificationSeen(){try{localStorage.setItem(notificationStorageKey(state.user.id),JSON.stringify(state.notificationSeen))}catch{}}
 async function refreshNotifications(){
-  if(state.user?.role!=='admin')return;
-  try{const rows=(await api('/api/admin/pending')).users;if(state.user?.role==='admin')updateNotifications(rows)}catch{}
+  if(!['admin','cd'].includes(state.user?.role))return;
+  try{const data=await api('/api/notifications');if(['admin','cd'].includes(state.user?.role))updateNotifications(data.users||[],data.arrival_completion||null)}catch{}
 }
 function closeNotifications(){
   $('#notificationPanel').classList.add('hidden');
@@ -50,7 +60,7 @@ function closeNotifications(){
 }
 function setupNotifications(){
   clearInterval(notificationTimer);
-  if(state.user?.role!=='admin'){state.pendingNotifications=[];state.notificationSeen=[];state.notificationUserId=null;closeNotifications();return}
+  if(!['admin','cd'].includes(state.user?.role)){state.pendingNotifications=[];state.arrivalCompletionNotification=null;state.notificationSeen=[];state.notificationUserId=null;closeNotifications();return}
   if(state.notificationUserId!==state.user.id){
     state.notificationUserId=state.user.id;
     try{const saved=JSON.parse(localStorage.getItem(notificationStorageKey(state.user.id))||'[]');state.notificationSeen=Array.isArray(saved)?saved.map(String):[]}catch{state.notificationSeen=[]}
@@ -138,6 +148,7 @@ function showApp(){
   $('#userAvatar').textContent=(state.user.name||'F').slice(0,1).toUpperCase();
   $('#todayLabel').textContent=dateBR(today());
   document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',state.user.role!=='admin'));
+  document.querySelectorAll('.notification-ops-only').forEach(el=>el.classList.toggle('hidden',!['admin','cd'].includes(state.user.role)));
   setupNotifications();
   const views=allowedViews(state.user.role);
   document.querySelectorAll('.nav-link[data-view]').forEach(el=>{
@@ -758,13 +769,22 @@ document.addEventListener('click',async e=>{
     if(!$('#notificationPanel').classList.contains('hidden')){closeNotifications();return}
     await refreshNotifications();
     const unread=state.pendingNotifications.filter(u=>!state.notificationSeen.includes(String(u.id)));
-    renderNotifications();
     $('#notificationPanel').classList.remove('hidden');
     $('#notificationBell').setAttribute('aria-expanded','true');
     state.notificationSeen=[...new Set([...state.notificationSeen,...unread.map(u=>String(u.id))])];
     saveNotificationSeen();
-    $('#notificationCount').classList.add('hidden');
-    $('#notificationBell').setAttribute('aria-label','Nenhuma nova notificação');
+    renderNotifications();
+    return;
+  }
+  const completionAlert=e.target.closest('[data-arrival-completion]');
+  if(completionAlert){
+    const completion=state.arrivalCompletionNotification;
+    if(completion&&String(completion.id)===completionAlert.dataset.arrivalCompletion){
+      state.notificationSeen=[...new Set([...state.notificationSeen,String(completion.id)])];
+      saveNotificationSeen();
+      state.dashboardTab='arrivals';state.dashFrom=completion.day;state.dashTo=completion.day;state.dashSupplier='';
+      closeNotifications();navigate('dashboard');
+    }
     return;
   }
   if(e.target.closest('[data-notification-user]')||e.target.closest('#notificationAll')){navigate('users');return}

@@ -580,6 +580,16 @@ const server = http.createServer(async (req,res) => {
       db.prepare("UPDATE bookings SET status='no_show',no_show_at=CURRENT_TIMESTAMP WHERE id=?").run(b.id);
       return sendBooking(res,b.id,user);
     }
+    if (req.method === 'GET' && p === '/api/notifications') {
+      const user=requireUser(req,res);if(!user)return;
+      if(!['admin','cd'].includes(user.role))return fail(res,403,'Sem permiss\u00e3o para acessar notifica\u00e7\u00f5es.');
+      const day=nowParts().day;
+      const scheduled=Number(db.prepare("SELECT COUNT(*) AS count FROM bookings WHERE day=? AND status IN ('active','no_show')").get(day).count);
+      const recorded=Number(db.prepare("SELECT COUNT(*) AS count FROM bookings b JOIN booking_arrivals a ON a.booking_id=b.id WHERE b.day=? AND b.status IN ('active','no_show')").get(day).count);
+      const arrival_completion=scheduled>0&&recorded>=scheduled?{id:'arrival-complete:'+day,day,scheduled,recorded}:null;
+      const users=user.role==='admin'?db.prepare("SELECT u.id,u.name,u.email,u.created_at,u.requested_supplier_name,coalesce(s.name,u.requested_supplier_name) AS supplier_name FROM users u LEFT JOIN suppliers s ON s.id=u.supplier_id WHERE u.status='pending' AND u.role='supplier' ORDER BY u.created_at").all():[];
+      return json(res,200,{users,arrival_completion});
+    }
     if (req.method === 'GET' && p === '/api/admin/pending') {
       if (!requireUser(req,res,true)) return;
       return json(res,200,{users:db.prepare("SELECT u.id,u.name,u.email,u.created_at,u.requested_supplier_name,coalesce(s.name,u.requested_supplier_name) AS supplier_name FROM users u LEFT JOIN suppliers s ON s.id=u.supplier_id WHERE u.status='pending' AND u.role='supplier' ORDER BY u.created_at").all()});

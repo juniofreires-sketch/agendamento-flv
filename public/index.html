@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1f40">
   <title>Portal FLV · Agendamento de entregas</title>
-  <link rel="stylesheet" href="/styles.css?v=32">
+  <link rel="stylesheet" href="/styles.css?v=33">
 </head>
 <body>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -44,7 +44,7 @@
       <header class="topbar">
         <button id="menuBtn" class="icon-button mobile-menu" type="button" aria-label="Abrir menu">☰</button>
         <div><p class="top-context">OPERAÇÃO FLV <span>/</span> <span id="crumb">DASHBOARD</span></p><h2 id="pageTitle">Dashboard</h2></div>
-        <div class="top-actions"><div id="notificationArea" class="notification-area admin-only hidden"><button id="notificationBell" class="notification-bell" type="button" aria-label="Notificações de cadastros" aria-expanded="false" aria-controls="notificationPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg><span id="notificationCount" class="notification-count hidden"></span></button><div id="notificationPanel" class="notification-panel hidden" role="region" aria-label="Cadastros aguardando aprovação"><div class="notification-heading"><strong>Novos cadastros</strong><span id="notificationSummary"></span></div><div id="notificationList" class="notification-list"></div><button id="notificationAll" type="button" class="notification-all">Abrir Usuários</button></div></div><div class="date-pill"><span class="green-dot"></span><span id="todayLabel"></span></div><div class="avatar" id="userAvatar">F</div></div>
+        <div class="top-actions"><div id="notificationArea" class="notification-area notification-ops-only hidden"><button id="notificationBell" class="notification-bell" type="button" aria-label="Notificações" aria-expanded="false" aria-controls="notificationPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg><span id="notificationCount" class="notification-count hidden"></span></button><div id="notificationPanel" class="notification-panel hidden" role="region" aria-label="Notificações"><div class="notification-heading"><strong>Notificações</strong><span id="notificationSummary"></span></div><div id="notificationList" class="notification-list"></div><button id="notificationAll" type="button" class="notification-all">Abrir Usuários</button></div></div><div class="date-pill"><span class="green-dot"></span><span id="todayLabel"></span></div><div class="avatar" id="userAvatar">F</div></div>
       </header>
       <main id="viewContent" class="view-content"></main>
     </div>
@@ -139,6 +139,6 @@
     </section>
   </div>
   <section id="agendaPrint" class="agenda-print" aria-hidden="true"></section>
-  <script type="module" src="/app.js?v=42"></script>
+  <script type="module" src="/app.js?v=43"></script>
 </body>
 </html>
