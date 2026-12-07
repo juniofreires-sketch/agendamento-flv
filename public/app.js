@@ -773,7 +773,13 @@ document.addEventListener('click',async e=>{
     $('#notificationBell').setAttribute('aria-expanded','true');
     state.notificationSeen=[...new Set([...state.notificationSeen,...unread.map(u=>String(u.id))])];
     saveNotificationSeen();
-    renderNotifications();
+    const completion=state.arrivalCompletionNotification&&!state.notificationSeen.includes(String(state.arrivalCompletionNotification.id))?state.arrivalCompletionNotification:null;
+    $('#notificationCount').textContent=completion?'1':'';
+    $('#notificationCount').classList.toggle('hidden',!completion);
+    $('#notificationCount').classList.toggle('arrival-count',Boolean(completion));
+    $('#notificationBell').classList.toggle('has-arrival-alert',Boolean(completion));
+    $('#notificationBell').setAttribute('aria-label',completion?'Chegadas do dia concluídas. Leia o alerta de notificação.':'Nenhuma nova notificação');
+    $('#notificationSummary').textContent=completion?'1 nova':'Nenhuma nova';
     return;
   }
   const completionAlert=e.target.closest('[data-arrival-completion]');
