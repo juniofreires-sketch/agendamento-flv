@@ -110,7 +110,7 @@ export function buildArrivalReportPdf({performance, unscheduled, from, to, suppl
 
   if(mode==='general'){
     newPage('Fornecedores e ocorrências');
-    heading('Fornecedores com mais atrasos','Ordenados pelo maior tempo total de atraso.');
+    heading('Top 10 fornecedores com mais atrasos','Ordenados pelo maior tempo total de atraso.');
     table(['FORNECEDOR','DIAS COM ATRASO','CHEGADAS ATRASADAS','TEMPO PERDIDO','MÉDIA POR ATRASO'],
       delays.map(row=>[row.supplier_name,num(row.late_days),num(row.late),duration(row.late_minutes),duration(row.average_late_minutes)]),
       [99,34,42,43,43]);
