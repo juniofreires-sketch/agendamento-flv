@@ -2,16 +2,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { publicConfig } from './deployment/public-config.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const url=process.env.SUPABASE_URL;
-const key=process.env.SUPABASE_PUBLISHABLE_KEY;
-if(!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) throw new Error('Configure SUPABASE_URL do projeto novo.');
-if(!key || !key.startsWith('sb_publishable_')) throw new Error('Configure SUPABASE_PUBLISHABLE_KEY do projeto novo.');
+const runtime=process.env.FLV_RUNTIME_CONFIG==='1';
+const config=runtime?null:publicConfig();
 const out=path.join(root,'dist');
 await fs.mkdir(out,{recursive:true});
 for(const name of ['index.html','styles.css','arrival-report.js','logo-dia-a-dia.png','login-warehouse.png']){
   await fs.copyFile(path.join(root,'public',name),path.join(out,name));
+}
+if(runtime){
+  const index=await fs.readFile(path.join(out,'index.html'),'utf8');
+  await fs.writeFile(path.join(out,'index.html'),index.replace('</head>','  <script src="/runtime-config.js"></script>\n</head>'));
 }
 await fs.copyFile(path.join(root,'node_modules','jspdf','dist','jspdf.umd.min.js'),path.join(out,'jspdf.umd.min.js'));
 const source=await fs.readFile(path.join(root,'public','app.js'),'utf8');
@@ -23,6 +26,9 @@ await build({
   stdin:{contents:production,resolveDir:root,sourcefile:'portal-production.js',loader:'js'},
   bundle:true,format:'esm',platform:'browser',target:'es2020',minify:true,
   outfile:path.join(out,'app.js'),
-  define:{__SUPABASE_URL__:JSON.stringify(url),__SUPABASE_PUBLISHABLE_KEY__:JSON.stringify(key)}
+  define:{
+    __SUPABASE_URL__:runtime?'globalThis.__FLV_CONFIG__.supabaseUrl':JSON.stringify(config.supabaseUrl),
+    __SUPABASE_PUBLISHABLE_KEY__:runtime?'globalThis.__FLV_CONFIG__.supabasePublishableKey':JSON.stringify(config.supabasePublishableKey)
+  }
 });
 console.log('Portal de produção gerado em dist/');

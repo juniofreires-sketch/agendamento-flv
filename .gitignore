@@ -6,3 +6,20 @@ dist/
 .vercel/
 .env*
 supabase/.temp/
+# Credenciais temporárias de implantação e relatórios locais
+*plain-secret*.yaml
+*plain-secret*.yml
+app-secrets.yaml
+app-secrets.yml
+*.key
+*.p12
+*.pfx
+kubeconfig*
+.kube/
+.sops-age-key*
+age-key*.txt
+tmp/
+output/
+Modelo FLV Relacionamentos*.Report/
+Modelo FLV Relacionamentos*.SemanticModel/
+*.pbip

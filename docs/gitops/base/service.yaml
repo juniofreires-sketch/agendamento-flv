@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: agendamento-flv
+spec:
+  type: ClusterIP
+  selector:
+    app: agendamento-flv
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -1,0 +1,15 @@
+2026-12-09 - Preparação para a esteira CI/CD e GitOps corporativa
+
+- Jenkinsfile com a chamada exclusiva à biblioteca jenkins-shared-library/pipelineApp().
+- Dockerfile em duas etapas, imagem base homologada obrigatória, execução sem root e porta 8080.
+- Build alternativo com configuração pública em runtime; build atual da Vercel preservado.
+- Servidor estático isolado do servidor SQLite local e endpoint /healthz.
+- Validação de configuração HTTPS e de chave pública; rejeição de chave de serviço.
+- Contexto Docker restrito por lista de arquivos permitidos, sem banco ou credenciais locais.
+- readme.md e análise de aderência com roteiro de Gitea, governança, segredos e migração.
+- Referências de Deployment, Service, Ingress, Kustomize, KSOPS e Sealed Secrets para o gitops-repo.
+- Regras de negócio, consultas, banco atual, telas e relatórios do portal preservados.
+
+Dependências para implantação corporativa: imagem base homologada, template-base/biblioteca,
+destino interno do Supabase, estratégia de segredos confirmada e configuração do cluster pela TI.
+Esta versão prepara a entrega; não migra dados, não altera DNS e não desliga a implantação atual.

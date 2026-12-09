@@ -1,0 +1,13 @@
+# Contexto permitido explicitamente: nunca incluir bancos, credenciais ou relatórios locais.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!build.mjs
+!production-api.js
+!public/
+!public/**
+!deployment/
+!deployment/*.mjs
+!Dockerfile
+!.dockerignore

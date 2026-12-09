@@ -1,0 +1,22 @@
+# Host, classe e Secret TLS devem ser confirmados pela Infra antes de aplicar.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agendamento-flv
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - agendamento-flv.main.diaadia
+      secretName: SUBSTITUIR_SECRET_TLS_INTERNO
+  rules:
+    - host: agendamento-flv.main.diaadia
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agendamento-flv
+                port:
+                  name: http
